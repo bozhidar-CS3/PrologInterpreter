@@ -6,6 +6,10 @@ import Data.Bool (Bool(True, False))
 import Distribution.Simple.Utils (xargs)
 import Control.Monad.ST.Lazy (strictToLazyST)
 import Data.String (String)
+import Text.Parsec.Token (GenTokenParser(symbol))
+import Control.Exception (someExceptionContext)
+import Language.Haskell.TH (Strict)
+import Control.Monad.Trans.Cont (reset)
 
 --module Syntax where
 
@@ -45,16 +49,16 @@ isAValidToken [x] = False
 isAValidToken _   = True
 
 
-tokenize :: String -> [String]
-tokenize str = helper str ""
+tokenize :: Char -> String -> [String]
+tokenize symb str = helper str ""
     where
         helper :: String -> String -> [String]
-        helper [] ""      = []
-        helper [] curr    = [curr]
-        helper (x:xs) curr
-            | x == '.' = 
-                if null curr then "." : helper xs "" 
-                else curr : "." : helper xs ""
+        helper  [] ""      = []
+        helper  [] curr    = [curr]
+        helper  (x:xs) curr
+            | x == symb = 
+                if null curr then [symb] : helper xs "" 
+                else (curr ++ [symb]) : helper xs ""
             |otherwise = helper xs (curr ++ [x])
 
 
@@ -64,7 +68,39 @@ isVariableValid []  = False
 isVariableValid str = checkForHighCaseLetter (head str) && checkAllSymbols (tail str)
 
 --checkCommas :: String -> Bool
+-- checkForMoreNestedTerms :: String -> Bool
+-- checkForMoreNestedTerms []    = False
+-- checkForMoreNestedTerms [x]   = False
+-- checkForMoreNestedTerms(x:xs) = x == '(' || checkForMoreNestedTerms xs 
 
+countBrackets :: String -> Int
+countBrackets []  = 0
+countBrackets (x:xs)
+    |x == '('  = 1 + (countBrackets xs)
+    |x == ')'  = -1 + (countBrackets xs)
+    |otherwise = (countBrackets xs)
+
+
+isNestedTermValid :: String -> Bool
+isNestedTermValid str = countBrackets str == 0
+
+fillBrackets :: String -> String
+fillBrackets str = helper str ""
+    where
+        helper [] res = res
+        helper (x:xs) res
+            |x == '(' && null res = helper xs "("
+            |x == ')' && null res = ")"
+            |x == '('  = helper xs ('(':res)
+            |x == ')'  = helper xs (tail res)
+            |otherwise = helper xs res
+
+
+checkCommas :: String -> Bool
+checkCommas str = null (filter (\t -> head t == ',') tokens) && last (last tokens) /= ','
+    where
+        tokens = tokenize ',' str
+   
 
 isTermValid :: String -> Bool
 isTermValid str = case str of
