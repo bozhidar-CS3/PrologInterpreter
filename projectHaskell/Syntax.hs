@@ -11,4 +11,5 @@ data Atom = Atom Identifier [Term]
 
 data Clause = Fact Atom | Rule Atom [Atom]
     deriving (Eq, Show)
+    
 type Program = [Clause]
