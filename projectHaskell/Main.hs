@@ -4,7 +4,7 @@ import Parser
 import Engine
 import Data.List    
 import System.IO
-
+import Control.Exception (try, IOException)
 
 extractVarsFromTerm :: Term -> [VarName]
 extractVarsFromTerm (Const _)          = []
@@ -16,7 +16,7 @@ extractVars (Atom _ terms) = nub (concatMap extractVarsFromTerm terms)
     
 resolveTerm :: [(VarName, Term)] -> Term -> Term
 resolveTerm _ (Const ident) = Const ident
-resolveTerm subs (Var var)          = case lookup var subs of
+resolveTerm subs (Var var)  = case lookup var subs of
     Just val -> if val == Var var then Var var else resolveTerm subs val
     Nothing  -> Var var
 resolveTerm subs (NestedTerm terms) = NestedTerm (map (resolveTerm subs) terms)
@@ -36,10 +36,14 @@ showSolutions _ [] = putStrLn "false."
 showSolutions [] _ = putStrLn "true."
 showSolutions vars (s : rest) = do
     putStr (formatSolution vars s ++ " ")
-    cmd <- getLine
-    if cmd == ";"
-        then showSolutions vars rest
-        else return ()
+    eof <- isEOF
+    if eof
+        then putStrLn ""
+        else do
+            cmd <- getLine
+            if cmd == ";"
+                then showSolutions vars rest
+                else return ()
     
 loadFile :: FilePath -> IO String 
 loadFile path = readFile path
@@ -47,23 +51,37 @@ loadFile path = readFile path
 repl :: Program -> IO ()
 repl prog = do
     putStr "?- "
-    line <- getLine
-    if line == "exit" || line == "quit"
-        then putStrLn "Bye!"
+    eof <- isEOF
+    if eof
+        then putStrLn "\nBye!"
         else do
-            case parseQuery line of
-                Left err    -> putStrLn ("Syntax error: " ++ err)
-                Right query -> showSolutions (extractVars query) (queryEngine query prog)
-            repl prog
+            line <- getLine
+            let trimmed = skipSpaces line
+            if trimmed == "exit" || trimmed == "quit"
+                then putStrLn "Bye!"
+                else if null trimmed
+                    then repl prog
+                    else do
+                        case parseQuery trimmed of
+                            Left err    -> putStrLn ("Syntax error: " ++ err)
+                            Right query -> showSolutions (extractVars query) (queryEngine query prog)
+                        repl prog
 
 main :: IO ()
 main = do
     hSetBuffering stdout NoBuffering
     putStr "Enter Prolog file path: "
-    path <- getLine
-    content <- readFile path
-    case parseProgram content of
-        Left err   -> putStrLn ("Parse error: " ++ err)
-        Right prog -> do
-            putStrLn ("Loaded " ++ show (length prog) ++ " clauses. Type 'exit' to quit.")
-            repl prog
+    eof <- isEOF
+    if eof
+        then putStrLn ""
+        else do
+            path <- skipSpaces <$> getLine
+            result <- try (readFile path) :: IO (Either IOException String)
+            case result of
+                Left err -> putStrLn ("File error: " ++ show err)
+                Right content ->
+                    case parseProgram content of
+                        Left err   -> putStrLn ("Parse error: " ++ err)
+                        Right prog -> do
+                            putStrLn ("Loaded " ++ show (length prog) ++ " clauses. Type 'exit' to quit.")
+                            repl prog

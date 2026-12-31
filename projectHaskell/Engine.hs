@@ -1,6 +1,5 @@
 module Engine where
 import Syntax
-import Parser
 
 
 
@@ -140,9 +139,6 @@ editGoals []     goals = goals
 editGoals (x:xs) goals = editGoals xs (map (editAtom x) goals)
 
 
-editClauseName :: Int -> Clause -> Clause
-editClauseName cnt (Fact atom)       = Fact (editAtomName cnt atom)
-editClauseName cnt (Rule atom atoms) = Rule (editAtomName cnt atom) (map (editAtomName cnt) atoms)
                             --goal   --subs
 solve :: Program -> Program-> Int -> [Atom]-> [(VarName, Term)] -> [[(VarName, Term)]]
 solve _ _ _ [] subs  = [subs]

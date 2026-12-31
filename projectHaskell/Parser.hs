@@ -1,7 +1,6 @@
 module Parser where
 -- като импортваме модул трябва да е със същото име като файла.
 import Syntax
-import Syntax (Identifier, Term (NestedTerm), Atom (Atom), Clause (Fact))
 --module Syntax where
 
 -- type Identifier = String
